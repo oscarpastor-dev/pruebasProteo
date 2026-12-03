@@ -4,12 +4,12 @@ from flask import Flask, request, Response
 
 app = Flask(__name__)
 
-# URL fija de tu DevTunnel (evita que una variable vieja en Azure la sobrescriba)
+# URL exacta y fija de tu túnel local
 TARGET_URL = "https://devtunnels.ms"
 
-# Pool de conexiones para soportar múltiples laptops conectadas al mismo tiempo
+# Pool de conexiones reutilizables para soportar 9+ laptops simultáneas
 session = requests.Session()
-adapter = HTTPAdapter(pool_connections=20, pool_maxsize=20)
+adapter = HTTPAdapter(pool_connections=25, pool_maxsize=25)
 session.mount("https://", adapter)
 
 EXCLUDED_HEADERS = {
@@ -32,6 +32,7 @@ def proxy(path):
     forward_headers = {
         k: v for k, v in request.headers.items() if k.lower() not in EXCLUDED_HEADERS
     }
+    # Salta la pantalla azul antiphishing de Microsoft DevTunnels
     forward_headers["X-Tunnel-Skip-AntiPhishing-Scan"] = "true"
     forward_headers["X-Forwarded-Host"] = request.host
     forward_headers["X-Forwarded-Proto"] = "https"
@@ -55,6 +56,7 @@ def proxy(path):
     except requests.RequestException as e:
         return Response(f"Error conectando con el servidor local (DevTunnel): {e}", status=502)
 
+    # Reescribe cualquier URL interna de DevTunnels hacia tu dominio limpio de Azure
     content = resp.content
     content_type = resp.headers.get("Content-Type", "")
     if any(t in content_type for t in ("text/html", "application/javascript", "text/javascript", "application/json")):
