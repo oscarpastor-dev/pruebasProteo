@@ -1,10 +1,16 @@
-import os
 import requests
+from requests.adapters import HTTPAdapter
 from flask import Flask, request, Response
 
 app = Flask(__name__)
 
-TARGET_URL = os.environ.get("TARGET_URL", "https://devtunnels.ms").rstrip("/")
+# URL fija de tu DevTunnel (evita que una variable vieja en Azure la sobrescriba)
+TARGET_URL = "https://devtunnels.ms"
+
+# Pool de conexiones para soportar múltiples laptops conectadas al mismo tiempo
+session = requests.Session()
+adapter = HTTPAdapter(pool_connections=20, pool_maxsize=20)
+session.mount("https://", adapter)
 
 EXCLUDED_HEADERS = {
     "content-encoding",
@@ -26,7 +32,6 @@ def proxy(path):
     forward_headers = {
         k: v for k, v in request.headers.items() if k.lower() not in EXCLUDED_HEADERS
     }
-    # Cabecera clave para saltar la pantalla azul de advertencia de DevTunnels
     forward_headers["X-Tunnel-Skip-AntiPhishing-Scan"] = "true"
     forward_headers["X-Forwarded-Host"] = request.host
     forward_headers["X-Forwarded-Proto"] = "https"
@@ -37,7 +42,7 @@ def proxy(path):
         forward_headers["Referer"] = forward_headers["Referer"].replace(f"https://{request.host}", TARGET_URL)
 
     try:
-        resp = requests.request(
+        resp = session.request(
             method=request.method,
             url=target,
             headers=forward_headers,
