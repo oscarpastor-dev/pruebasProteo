@@ -4,8 +4,7 @@ from flask import Flask, request, Response
 
 app = Flask(__name__)
 
-# URL fija de tu DevTunnel local (sobrescribible desde Azure App Settings si cambia en el futuro)
-TARGET_URL = os.environ.get("TARGET_URL", "https://mn50v57n-8000.brs.devtunnels.ms").rstrip("/")
+TARGET_URL = os.environ.get("TARGET_URL", "https://devtunnels.ms").rstrip("/")
 
 EXCLUDED_HEADERS = {
     "content-encoding",
@@ -24,10 +23,11 @@ def health():
 def proxy(path):
     target = f"{TARGET_URL}/{path}"
 
-    # Copia cabeceras del cliente y ajusta Origin/Referer para evitar bloqueos del backend local
     forward_headers = {
         k: v for k, v in request.headers.items() if k.lower() not in EXCLUDED_HEADERS
     }
+    # Cabecera clave para saltar la pantalla azul de advertencia de DevTunnels
+    forward_headers["X-Tunnel-Skip-AntiPhishing-Scan"] = "true"
     forward_headers["X-Forwarded-Host"] = request.host
     forward_headers["X-Forwarded-Proto"] = "https"
 
@@ -45,12 +45,11 @@ def proxy(path):
             data=request.get_data(),
             cookies=request.cookies,
             allow_redirects=False,
-            timeout=120,  # 2 minutos de espera para procesos pesados de OpenCV o Hugging Face
+            timeout=120,
         )
     except requests.RequestException as e:
         return Response(f"Error conectando con el servidor local (DevTunnel): {e}", status=502)
 
-    # Reemplaza cualquier referencia interna al túnel por la URL limpia de Azure
     content = resp.content
     content_type = resp.headers.get("Content-Type", "")
     if any(t in content_type for t in ("text/html", "application/javascript", "text/javascript", "application/json")):
@@ -68,4 +67,3 @@ def proxy(path):
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000)
-
