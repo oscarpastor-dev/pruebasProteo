@@ -69,7 +69,3 @@ def proxy(path):
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000)
 
-    return Response(resp.content, status=resp.status_code, headers=response_headers)
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000)
